@@ -39,6 +39,8 @@ $order = @(
     "spy/probe.lua",
     "export/writer.lua",
     "export/report.lua",
+    "capture/session.lua",
+    "ui/menu.lua",
     "init.lua"
 )
 

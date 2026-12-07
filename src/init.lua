@@ -22,6 +22,8 @@ local spy = __require("spy.remote_spy")
 local probe = __require("spy.probe")
 local writer = __require("export.writer")
 local report = __require("export.report")
+local capture = __require("capture.session")
+local menu = __require("ui.menu")
 
 M.version = config.version
 
@@ -62,6 +64,15 @@ function M.run(userConfig)
     local started = os.clock()
     local cfg = makeConfig(userConfig)
     log.setLevel(cfg.verbose and 2 or 1)
+
+    if cfg.menu ~= false then
+        local okOpen, opened, menuErr = pcall(menu.open, cfg)
+        if okOpen and opened then
+            print("[server-dumb] menu ready | start capture, climb, then stop & save")
+            return { menu = true, version = M.version, config = cfg }
+        end
+        log.warn("menu unavailable: " .. tostring(menuErr or opened) .. " | running full dump")
+    end
 
     local ctx = {
         meta = {},
@@ -326,6 +337,26 @@ end
 
 function M.flushSpy()
     return spy.flushNow()
+end
+
+function M.openMenu(cfg)
+    return menu.open(makeConfig(cfg))
+end
+
+function M.startCapture(cfg)
+    return capture.start(makeConfig(cfg))
+end
+
+function M.stopCapture(cfg)
+    return capture.stop(makeConfig(cfg))
+end
+
+function M.exportCapture(cfg)
+    return capture.export(makeConfig(cfg))
+end
+
+function M.captureStats()
+    return capture.stats()
 end
 
 M.defaultConfig = config.defaults

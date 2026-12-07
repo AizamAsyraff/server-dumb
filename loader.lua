@@ -29,7 +29,7 @@ local function boot(cfg)
     genv.SERVER_DUMB_MANUAL = true
     genv.SERVER_DUMB_CONFIG = cfg
 
-    local body, err = fetch( .. "/dist/server-dumb.lua")
+    local body, err = fetch(BASE_URL .. "/dist/server-dumb.lua")
     if not body then
         genv.SERVER_DUMB_MANUAL = previousManual
         genv.SERVER_DUMB_CONFIG = previousConfig

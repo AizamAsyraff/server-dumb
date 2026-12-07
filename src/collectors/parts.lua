@@ -1,4 +1,4 @@
--- BasePart geometry dump. Flat JSON, one record per part, rounded numbers.
+-- BasePart geometry snapshot. One record per part, rounded numbers.
 local M = {}
 
 local util = __require("core.util")
@@ -34,6 +34,30 @@ local function readCFrame(inst)
     }
 end
 
+function M.snapshot(inst)
+    local class = util.classOf(inst)
+    if class == "Terrain" or not util.isa(inst, "BasePart") then
+        return nil
+    end
+    local pos, rot = readCFrame(inst)
+    local size = util.safeGet(inst, "Size", nil)
+    local color = util.safeGet(inst, "Color", nil)
+    return {
+        path = util.fullName(inst),
+        name = util.nameOf(inst),
+        class = class,
+        pos = pos,
+        rot = rot,
+        size = util.vectorToTable(size),
+        transparency = util.round(util.safeGet(inst, "Transparency", 0), 3),
+        can_collide = util.safeGet(inst, "CanCollide", true) == true,
+        anchored = util.safeGet(inst, "Anchored", false) == true,
+        material = tostring(util.safeGet(inst, "Material", "Unknown")),
+        color = util.colorToTable(color),
+        shape = tostring(util.safeGet(inst, "Shape", "")),
+    }
+end
+
 function M.collect(nodes, cfg)
     local out = {}
     local truncated = false
@@ -41,29 +65,13 @@ function M.collect(nodes, cfg)
 
     for i = 1, #nodes do
         local inst = nodes[i]
-        local class = util.classOf(inst)
-        if class ~= "Terrain" and util.isa(inst, "BasePart") then
+        local record = M.snapshot(inst)
+        if record then
             if #out >= maxParts then
                 truncated = true
                 break
             end
-            local pos, rot = readCFrame(inst)
-            local size = util.safeGet(inst, "Size", nil)
-            local color = util.safeGet(inst, "Color", nil)
-            out[#out + 1] = {
-                path = util.fullName(inst),
-                name = util.nameOf(inst),
-                class = class,
-                pos = pos,
-                rot = rot,
-                size = util.vectorToTable(size),
-                transparency = util.round(util.safeGet(inst, "Transparency", 0), 3),
-                can_collide = util.safeGet(inst, "CanCollide", true) == true,
-                anchored = util.safeGet(inst, "Anchored", false) == true,
-                material = tostring(util.safeGet(inst, "Material", "Unknown")),
-                color = util.colorToTable(color),
-                shape = tostring(util.safeGet(inst, "Shape", "")),
-            }
+            out[#out + 1] = record
         end
         sched.maybeYield(cfg.yield_every)
     end
