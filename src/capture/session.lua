@@ -477,15 +477,6 @@ function M.start(cfg)
         end
     end
 
-    refreshPlayers()
-    scanWorkspace()
-    collectRemotes()
-    scanPlayers()
-
-    pcall(writeLive)
-    state.lastAutosave = now()
-    state.lastPlayers = now()
-
     local Workspace = refs.Workspace
     if Workspace then
         local okConn, conn = pcall(function()
@@ -495,6 +486,15 @@ function M.start(cfg)
             state.conn = conn
         end
     end
+
+    refreshPlayers()
+    scanWorkspace()
+    collectRemotes()
+    scanPlayers()
+
+    pcall(writeLive)
+    state.lastAutosave = now()
+    state.lastPlayers = now()
 
     log.info("capture started: " .. tostring(state.paths.root))
 
