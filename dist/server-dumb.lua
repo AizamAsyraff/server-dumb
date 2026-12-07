@@ -1,5 +1,5 @@
 -- server-dumb build
--- generated: 2026-12-07T19:05:42Z
+-- generated: 2026-12-07T19:14:36Z
 -- do not edit dist directly; edit src/ and run tools/build.ps1
 
 local __defs = {}
@@ -2090,6 +2090,7 @@ local state = {
     exportedRoot = nil,
     conn = nil,
     landmarkSet = nil,
+    scanning = false,
 }
 
 local function now()
@@ -2138,6 +2139,7 @@ local function resetData()
     state.lastRescan = 0
     state.truncated = false
     state.exportedRoot = nil
+    state.scanning = false
     state.startedAt = now()
 end
 
@@ -2282,28 +2284,42 @@ local function recordPart(inst)
 end
 
 local function scanWorkspace()
-    local Workspace = refs.Workspace
-    if not Workspace then
+    if state.scanning then
         return 0
     end
-    refreshPlayers()
-    local ok, list = pcall(function()
-        return Workspace:GetDescendants()
-    end)
-    if not ok or type(list) ~= "table" then
-        return 0
-    end
+    state.scanning = true
 
-    local added = 0
-    for i = 1, #list do
-        if recordPart(list[i]) then
-            added = added + 1
+    local ok, result = pcall(function()
+        local Workspace = refs.Workspace
+        if not Workspace then
+            return 0
         end
-        sched.maybeYield(800)
+        refreshPlayers()
+        local okList, list = pcall(function()
+            return Workspace:GetDescendants()
+        end)
+        if not okList or type(list) ~= "table" then
+            return 0
+        end
+
+        local added = 0
+        for i = 1, #list do
+            if recordPart(list[i]) then
+                added = added + 1
+            end
+            sched.maybeYield(800)
+        end
+        state.scans = state.scans + 1
+        state.lastRescan = now()
+        return added
+    end)
+
+    state.scanning = false
+    if not ok then
+        log.warn("scan failed: " .. tostring(result))
+        return 0
     end
-    state.scans = state.scans + 1
-    state.lastRescan = now()
-    return added
+    return result or 0
 end
 
 local function onDescendantAdded(inst)
@@ -2583,6 +2599,11 @@ function M.export(cfg)
     if not state.paths then
         state.paths = ensureFolders(activeCfg)
         state.landmarkSet = landmarkSet(activeCfg)
+    end
+
+    local deadline = now() + 10
+    while state.scanning and now() < deadline do
+        sched.wait(0.1)
     end
 
     pcall(scanWorkspace)
