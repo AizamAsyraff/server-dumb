@@ -2,7 +2,7 @@
 -- Usage:
 --   local boot = loadstring(game:HttpGet(BASE .. "/loader.lua"))()
 --   boot({ spy = true })
-local BASE_URL = "https://raw.githubusercontent.com/AizamAsyraff/server-dumb/main"
+local BASE_URL = "https://raw.githubusercontent.com/AizamAsyraff/server-dumb/refs/heads/main"
 
 local function fetch(url)
     local ok, body = pcall(function()
@@ -29,7 +29,7 @@ local function boot(cfg)
     genv.SERVER_DUMB_MANUAL = true
     genv.SERVER_DUMB_CONFIG = cfg
 
-    local body, err = fetch(BASE_URL .. "/dist/server-dumb.lua")
+    local body, err = fetch( .. "/dist/server-dumb.lua")
     if not body then
         genv.SERVER_DUMB_MANUAL = previousManual
         genv.SERVER_DUMB_CONFIG = previousConfig
