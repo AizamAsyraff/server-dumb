@@ -24,6 +24,8 @@ local writer = __require("export.writer")
 local report = __require("export.report")
 local capture = __require("capture.session")
 local menu = __require("ui.menu")
+local teleport = __require("features.teleport")
+local movement = __require("features.movement")
 
 M.version = config.version
 
@@ -60,15 +62,25 @@ local function makeConfig(userConfig)
     return cfg
 end
 
+local function menuHooks(cfg)
+    local dumpCfg = copy(cfg)
+    dumpCfg.menu = false
+    return {
+        runDump = function()
+            return M.run(dumpCfg)
+        end,
+    }
+end
+
 function M.run(userConfig)
     local started = os.clock()
     local cfg = makeConfig(userConfig)
     log.setLevel(cfg.verbose and 2 or 1)
 
     if cfg.menu ~= false then
-        local okOpen, opened, menuErr = pcall(menu.open, cfg)
+        local okOpen, opened, menuErr = pcall(menu.open, cfg, menuHooks(cfg))
         if okOpen and opened then
-            print("[server-dumb] menu ready | start capture, climb, then stop & save")
+            print("[server-dumb] menu ready | capture, teleport, movement, players, remotes")
             return { menu = true, version = M.version, config = cfg }
         end
         log.warn("menu unavailable: " .. tostring(menuErr or opened) .. " | running full dump")
@@ -340,7 +352,44 @@ function M.flushSpy()
 end
 
 function M.openMenu(cfg)
-    return menu.open(makeConfig(cfg))
+    local merged = makeConfig(cfg)
+    teleport.setConfig(merged)
+    return menu.open(merged, menuHooks(merged))
+end
+
+function M.toggleMenu(cfg)
+    if menu.isBuilt() then
+        return menu.toggle()
+    end
+    return M.openMenu(cfg)
+end
+
+function M.hideMenu()
+    return menu.hide()
+end
+
+function M.destroyMenu()
+    return menu.destroy()
+end
+
+function M.menuOpen()
+    return menu.isOpen()
+end
+
+function M.listCheckpoints(force)
+    return teleport.list(force)
+end
+
+function M.teleportTo(name)
+    return teleport.teleportToName(name)
+end
+
+function M.setWalkSpeed(value)
+    return movement.setWalkSpeed(value)
+end
+
+function M.setJumpPower(value)
+    return movement.setJumpPower(value)
 end
 
 function M.startCapture(cfg)
@@ -348,10 +397,16 @@ function M.startCapture(cfg)
 end
 
 function M.stopCapture(cfg)
+    if cfg == nil then
+        return capture.stop()
+    end
     return capture.stop(makeConfig(cfg))
 end
 
 function M.exportCapture(cfg)
+    if cfg == nil then
+        return capture.export()
+    end
     return capture.export(makeConfig(cfg))
 end
 

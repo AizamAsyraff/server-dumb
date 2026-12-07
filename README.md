@@ -7,28 +7,49 @@ it to structured files. It does not and cannot read server-only services.
 
 Two ways to use it:
 
-- **Capture menu** (default): run the script, press **Start capture**, play the
-  map, then press **Stop & save**. Built for streaming maps where the full map
-  only exists after you move through it.
+- **Menu** (default): run the script and a tabbed window opens with **Capture,
+  Teleport, Movement, Players, Remotes, Info**. Capture works the same way:
+  start, play the map, stop & save. The other tabs stay usable while capture
+  runs, so you can teleport between checkpoints and keep collecting.
 - **Full dump**: set `menu = false` to walk the currently replicated tree and
   export it in one pass.
 
 ## Quick start
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/AizamAsyraff/server-dumb/refs/heads/main/dist/server-dumb.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/AizamAsyraff/server-dumb/refs/heads/main/loader.lua"))()({})
 ```
 
-A small window opens. Flow:
+A tabbed window opens. The main flow:
 
-1. **Start capture**
+1. **Capture** tab: **Start capture**
 2. Climb or walk through the map. Parts stream in and are recorded.
 3. **Stop & save**
 4. Open the printed output folder.
 
+Hide the menu with **RightShift** or the **-** button. Capture keeps running;
+the floating **SD** button brings the window back. Use the **Info** tab to
+unload the menu when you are done.
+
 Capture also records remote calls, checkpoints, and a rolling player snapshot.
 `Copy output path` puts the folder path on the clipboard when the executor
 supports it.
+
+## Menu tabs
+
+| Tab | What it does |
+| --- | --- |
+| **Capture** | Start / stop capture, force an export, copy the output path, toggle spy |
+| **Teleport** | Checkpoint list from the live map plus the newest saved capture. Buttons for Basecamp, highest point, camera aim and refresh. Filter box and one-click rows |
+| **Movement** | WalkSpeed, JumpPower, fly speed slider, infinite jump, fly, noclip, fullbright, anti-AFK, reset character |
+| **Players** | Live player list with distance, health, teleport and spectate |
+| **Remotes** | Searchable remote registry, live spy feed, copy path, and a JSON-argument caller for the selected remote |
+| **Info** | Version, PlaceId, JobId, executor, streaming state, capture status, copy helpers, rejoin |
+
+Teleport targets are rebuilt from the live workspace while you play and merged
+with `checkpoints.json` from the newest saved run, so they survive a rejoin.
+Peak/Summit parts are included automatically. Values are placed on top of the
+target part, using `capture_teleport_height` for the offset.
 
 ## What it collects
 
@@ -47,6 +68,7 @@ supports it.
 | `captured_parts.json` | Capture mode: every BasePart seen while moving |
 | `captured_tree.txt` | Capture mode: readable path tree of captured parts |
 | `checkpoints.json` | Capture mode: `CP n` / `Basecamp` positions and `TP` offsets |
+| `latest.txt` | Pointer to the newest export, used by the Teleport tab |
 | `landmarks.json` | Capture mode: parts under `capture_landmark_roots` |
 | `live/` | Capture mode: rolling checkpoint, count, and player snapshots |
 | `probes.json` | Behavior probe results when enabled |
@@ -79,6 +101,12 @@ The loader already points at `AizamAsyraff/server-dumb`.
 Menu mode (default):
 
 ```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/AizamAsyraff/server-dumb/refs/heads/main/loader.lua"))()({})
+```
+
+Direct dist, same result:
+
+```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/AizamAsyraff/server-dumb/refs/heads/main/dist/server-dumb.lua"))()
 ```
 
@@ -103,13 +131,15 @@ Use the `refs/heads/main` form when GitHub's `main` raw cache is stale.
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `base` | `server-dumb` | Output folder inside the executor workspace |
-| `menu` | `true` | Open the capture menu instead of running a full dump |
+| `menu` | `true` | Open the tabbed menu instead of running a full dump |
 | `capture_interval` | 1 | Seconds between capture loop checks |
 | `capture_rescan` | 20 | Seconds between full workspace rescans |
 | `capture_autosave` | 30 | Seconds between live snapshot writes |
 | `capture_max_parts` | 120000 | Capture BasePart cap |
 | `capture_spy` | `true` | Start the remote spy with capture |
 | `capture_landmark_roots` | `{"SummitKitSistem"}` | Workspace folders copied to `landmarks.json` |
+| `capture_teleport_height` | 3.5 | Studs added above a teleport target |
+| `menu_key` | `RightShift` | Key that hides or reopens the menu |
 | `export_on_stop` | `true` | Write the final files when capture stops |
 | `max_instances` | 250000 | Instance walk cap |
 | `max_depth` | 64 | Tree depth cap |
@@ -190,15 +220,38 @@ The tool degrades instead of failing:
 
 ## Operating notes
 
-- Default run opens the capture menu. Set `menu = false` for a one-pass dump.
+- Default run opens the tabbed menu. Set `menu = false` for a one-pass dump.
+- The window is draggable. Hide it with `menu_key` or the `-` button; the
+  floating `SD` button reopens it. Closing the window never stops capture.
 - Capture is read-only. The remote spy adds a metatable hook; it starts with
-  capture and stops on save. API: `_G.SERVER_DUMB.startCapture()`,
-  `stopCapture()`, `captureStats()`.
+  capture and stops on save.
+- Teleport uses live checkpoint parts plus the newest `checkpoints.json`.
+  Movement changes and fly are client-side; the server may reject or reset
+  them.
+- The remote caller fires from your client with arguments typed as a JSON
+  array, for example `[]` or `[1, "text"]`. Results appear under the button.
 - Probe moves the local character and restores it. Use only when a kick is
   acceptable.
 - Streaming maps are handled by capture mode. Start before you move, then stop
   after you reach the far side of the map.
 - If a map updates, rerun and diff. Map-specific plugins may need new paths.
+
+## API
+
+The build exposes `_G.SERVER_DUMB` (also returned by the loader):
+
+```lua
+local sd = _G.SERVER_DUMB
+sd.openMenu()                 -- build and show the menu
+sd.toggleMenu()               -- hide or show
+sd.listCheckpoints(true)      -- refresh and return teleport targets
+sd.teleportTo("CP05")
+sd.setWalkSpeed(120)
+sd.setJumpPower(80)
+sd.startCapture({ base = "my-dumps" })
+sd.stopCapture()
+sd.captureStats()
+```
 
 ## The honest boundary
 

@@ -40,6 +40,18 @@ $order = @(
     "export/writer.lua",
     "export/report.lua",
     "capture/session.lua",
+    "features/teleport.lua",
+    "features/movement.lua",
+    "features/player_tools.lua",
+    "features/remote_tools.lua",
+    "ui/theme.lua",
+    "ui/widgets.lua",
+    "ui/tabs/capture.lua",
+    "ui/tabs/teleport.lua",
+    "ui/tabs/movement.lua",
+    "ui/tabs/players.lua",
+    "ui/tabs/remotes.lua",
+    "ui/tabs/info.lua",
     "ui/menu.lua",
     "init.lua"
 )

@@ -163,4 +163,216 @@ function M.line(data)
     return M.encode(data, false) .. "\n"
 end
 
+-- ------------------------------------------------------------------ decode
+-- Small recursive-descent decoder for the JSON written by this tool. It
+-- returns value on success and value, error on failure. Null is decoded as
+-- nil, which is fine for reading checkpoints and remote arguments.
+
+local ESCAPES = {
+    ['"'] = '"',
+    ["\\"] = "\\",
+    ["/"] = "/",
+    ["b"] = "\b",
+    ["f"] = "\f",
+    ["n"] = "\n",
+    ["r"] = "\r",
+    ["t"] = "\t",
+}
+
+local function decodeError(message, position)
+    error(message .. " at " .. tostring(position), 0)
+end
+
+local function skipSpace(text, position)
+    while true do
+        local ch = text:sub(position, position)
+        if ch == " " or ch == "\t" or ch == "\n" or ch == "\r" then
+            position = position + 1
+        else
+            return position
+        end
+    end
+end
+
+local function utf8Char(code)
+    if code < 128 then
+        return string.char(code)
+    end
+    if code < 2048 then
+        return string.char(
+            192 + math.floor(code / 64),
+            128 + (code % 64)
+        )
+    end
+    if code < 65536 then
+        return string.char(
+            224 + math.floor(code / 4096),
+            128 + (math.floor(code / 64) % 64),
+            128 + (code % 64)
+        )
+    end
+    return "?"
+end
+
+local function parseString(text, position)
+    local out = {}
+    position = position + 1
+    while true do
+        local ch = text:sub(position, position)
+        if ch == "" then
+            decodeError("unterminated string", position)
+        end
+        if ch == '"' then
+            return table.concat(out), position + 1
+        end
+        if ch == "\\" then
+            local esc = text:sub(position + 1, position + 1)
+            if esc == "u" then
+                local code = tonumber(text:sub(position + 2, position + 5), 16)
+                if not code then
+                    decodeError("bad unicode escape", position)
+                end
+                out[#out + 1] = utf8Char(code)
+                position = position + 6
+            else
+                local mapped = ESCAPES[esc]
+                if not mapped then
+                    decodeError("bad escape", position)
+                end
+                out[#out + 1] = mapped
+                position = position + 2
+            end
+        else
+            out[#out + 1] = ch
+            position = position + 1
+        end
+    end
+end
+
+local function parseNumber(text, position)
+    local start = position
+    while true do
+        local ch = text:sub(position, position)
+        if ch == "" or not ch:match("[%d%+%-%.eE]") then
+            break
+        end
+        position = position + 1
+    end
+    local numberValue = tonumber(text:sub(start, position - 1))
+    if not numberValue then
+        decodeError("bad number", start)
+    end
+    return numberValue, position
+end
+
+local parseValue
+
+local function parseArray(text, position)
+    local out = {}
+    position = skipSpace(text, position)
+    if text:sub(position, position) == "]" then
+        return out, position + 1
+    end
+    while true do
+        local item, nextPosition = parseValue(text, position)
+        out[#out + 1] = item
+        position = skipSpace(text, nextPosition)
+        local ch = text:sub(position, position)
+        if ch == "]" then
+            return out, position + 1
+        end
+        if ch ~= "," then
+            decodeError("expected , or ]", position)
+        end
+        position = position + 1
+    end
+end
+
+local function parseObject(text, position)
+    local out = {}
+    position = skipSpace(text, position)
+    if text:sub(position, position) == "}" then
+        return out, position + 1
+    end
+    while true do
+        position = skipSpace(text, position)
+        if text:sub(position, position) ~= '"' then
+            decodeError("expected key", position)
+        end
+        local key
+        key, position = parseString(text, position)
+        position = skipSpace(text, position)
+        if text:sub(position, position) ~= ":" then
+            decodeError("expected :", position)
+        end
+        local item, nextPosition = parseValue(text, position + 1)
+        if item ~= nil then
+            out[key] = item
+        end
+        position = skipSpace(text, nextPosition)
+        local ch = text:sub(position, position)
+        if ch == "}" then
+            return out, position + 1
+        end
+        if ch ~= "," then
+            decodeError("expected , or }", position)
+        end
+        position = position + 1
+    end
+end
+
+parseValue = function(text, position)
+    position = skipSpace(text, position)
+    local ch = text:sub(position, position)
+    if ch == "{" then
+        return parseObject(text, position + 1)
+    end
+    if ch == "[" then
+        return parseArray(text, position + 1)
+    end
+    if ch == '"' then
+        return parseString(text, position)
+    end
+    if ch == "t" then
+        if text:sub(position, position + 3) ~= "true" then
+            decodeError("bad literal", position)
+        end
+        return true, position + 4
+    end
+    if ch == "f" then
+        if text:sub(position, position + 4) ~= "false" then
+            decodeError("bad literal", position)
+        end
+        return false, position + 5
+    end
+    if ch == "n" then
+        if text:sub(position, position + 3) ~= "null" then
+            decodeError("bad literal", position)
+        end
+        return nil, position + 4
+    end
+    if ch == "-" or ch:match("%d") then
+        return parseNumber(text, position)
+    end
+    decodeError("unexpected character", position)
+end
+
+function M.decode(text)
+    if type(text) ~= "string" then
+        return nil, "expected a string"
+    end
+    local ok, result = pcall(function()
+        local decoded, position = parseValue(text, 1)
+        position = skipSpace(text, position)
+        if position <= #text then
+            decodeError("trailing characters", position)
+        end
+        return decoded
+    end)
+    if ok then
+        return result
+    end
+    return nil, tostring(result)
+end
+
 return M

@@ -15,12 +15,15 @@ local state = {
     original = nil,
     mt = nil,
     buffer = {},
+    recent = {},
     generating = false,
     lastKey = nil,
     lastKeyAt = 0,
     dropped = 0,
     batches = 0,
 }
+
+local RECENT_MAX = 80
 
 local function summarize(value, depth)
     if value == nil then
@@ -101,14 +104,22 @@ local function record(remote, method, packed)
         end
     end
 
-    state.buffer[#state.buffer + 1] = json.encode({
+    local class = util.classOf(remote)
+    local entry = {
         t = now,
         remote = path,
-        class = util.classOf(remote),
+        name = path:match("([^%.]+)$") or path,
+        class = class,
         method = method,
         caller = caller,
         args = args,
-    }, false)
+    }
+    state.recent[#state.recent + 1] = entry
+    if #state.recent > RECENT_MAX then
+        table.remove(state.recent, 1)
+    end
+
+    state.buffer[#state.buffer + 1] = json.encode(entry, false)
 end
 
 function M.flush()
@@ -149,6 +160,10 @@ function M.start(path)
     state.mt = mt
     state.original = mt.__namecall
     state.path = path
+    state.recent = {}
+    state.buffer = {}
+    state.dropped = 0
+    state.batches = 0
 
     local original = state.original
     local wrapper = function(self, ...)
@@ -243,6 +258,23 @@ end
 
 function M.flushNow()
     return M.flush()
+end
+
+-- Newest-first copy for the in-game menu feed.
+function M.recent(limit)
+    local out = {}
+    local max = limit or RECENT_MAX
+    for i = #state.recent, 1, -1 do
+        out[#out + 1] = state.recent[i]
+        if #out >= max then
+            break
+        end
+    end
+    return out
+end
+
+function M.clearRecent()
+    state.recent = {}
 end
 
 return M

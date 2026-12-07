@@ -22,5 +22,10 @@ M.SoundService = service("SoundService")
 M.HttpService = service("HttpService")
 M.RunService = service("RunService")
 M.Teams = service("Teams")
+M.UserInputService = service("UserInputService")
+M.TweenService = service("TweenService")
+M.TeleportService = service("TeleportService")
+M.VirtualUser = service("VirtualUser")
+M.GuiService = service("GuiService")
 
 return M

@@ -580,6 +580,13 @@ function M.export(cfg)
     writer.writeJson(root .. "/status.json", stats, true)
     writer.writeText(root .. "/summary.md", summaryText())
 
+    -- Pointer to the newest export, used by the teleport tab to recover
+    -- checkpoints from earlier sessions without walking the disk.
+    local base = tostring((state.cfg and state.cfg.base) or activeCfg.base or "server-dumb")
+    local placeRoot = base .. "/" .. tostring(game.PlaceId)
+    fs.mkdir(placeRoot)
+    writer.writeText(placeRoot .. "/latest.txt", root)
+
     state.exportedRoot = root
     log.info("capture exported: " .. tostring(root) .. " | parts " .. tostring(stats.parts))
     return root, stats
@@ -627,6 +634,17 @@ end
 
 function M.paths()
     return state.paths
+end
+
+-- Live checkpoint records, newest capture data. Returns a new array so menu
+-- code can sort or annotate without touching the session table.
+function M.checkpoints()
+    return sortedCheckpoints()
+end
+
+-- Static remote registry collected when capture started.
+function M.remotes()
+    return state.remoteList
 end
 
 return M
