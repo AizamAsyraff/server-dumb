@@ -2,7 +2,7 @@
 -- Usage:
 --   local boot = loadstring(game:HttpGet(BASE .. "/loader.lua"))()
 --   boot({ spy = true })
-local BASE_URL = "https://raw.githubusercontent.com/USER/REPO/main"
+local BASE_URL = "https://raw.githubusercontent.com/AizamAsyraff/server-dumb/main"
 
 local function fetch(url)
     local ok, body = pcall(function()
